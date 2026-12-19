@@ -5,7 +5,7 @@ import FileSaver from "file-saver";
 import pako from 'pako';
 import {store} from "../js/state.js";
 import {generateFirmware} from "../js/firmware.js";
-import {trackDownloaded, trackFlashFailed} from "../js/analytics.js";
+import {describeInstall, trackInstalled} from "../js/analytics.js";
 import {versionInfo} from "../js/firmwareSource.js";
 
 const DOWNLOAD_LOG_PREFIX = '[Download]'
@@ -83,7 +83,6 @@ async function buildFirmware() {
       })
     } catch (error) {
       console.error(`${DOWNLOAD_LOG_PREFIX} buildFirmware:failed`, error)
-      trackFlashFailed(files, 'fetch', error)
       fetchFailedMessage.value = `Failed to fetch firmware files: ${error?.message ?? error}`
       fetchFailed.value = true
     }
@@ -91,6 +90,7 @@ async function buildFirmware() {
 }
 
 async function downloadFirmware() {
+  const install = describeInstall()
   console.info(`${DOWNLOAD_LOG_PREFIX} download:start`, {
     platform: store.target?.config?.platform,
     zipped: zipped.value,
@@ -102,7 +102,6 @@ async function downloadFirmware() {
     const output = `${fileStem.value}.bin.gz`
     FileSaver.saveAs(data, output)
     console.info(`${DOWNLOAD_LOG_PREFIX} download:complete`, {output})
-    trackDownloaded(files, {output})
   } else if (zipped.value) {
     // create zip file
     const zipper = new zip.ZipWriter(new zip.BlobWriter("application/zip"), {bufferedWrite: true})
@@ -113,15 +112,14 @@ async function downloadFirmware() {
     const output = `${fileStem.value}.zip`
     FileSaver.saveAs(await zipper.close(), output)
     console.info(`${DOWNLOAD_LOG_PREFIX} download:complete`, {output})
-    trackDownloaded(files, {output})
   } else {
     const bin = files.firmwareFiles[files.firmwareFiles.length - 1].data.buffer
     const data = new Blob([bin], {type: 'application/octet-stream'})
     const output = `${fileStem.value}.bin`
     FileSaver.saveAs(data, output)
     console.info(`${DOWNLOAD_LOG_PREFIX} download:complete`, {output})
-    trackDownloaded(files, {output})
   }
+  trackInstalled(install)
 }
 </script>
 

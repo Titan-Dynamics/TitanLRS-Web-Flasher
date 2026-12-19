@@ -382,8 +382,6 @@ class DeviceParams {
         // handset LUA, which changes them in flight. The static-config saves on the other tabs
         // keep their armed guard because they need a reboot. See WEB_LUA_PARAMS_PLAN.md §9.
         this.send(CRSF.PARAM_WRITE, serialized)
-        // For the shell's analytics: which setting, never its value.
-        window.dispatchEvent(new CustomEvent('td-param-written', {detail: {name: param.name, device: this.name}}))
 
         param.value = value                             // optimistic; the reload below confirms
         this.changed()

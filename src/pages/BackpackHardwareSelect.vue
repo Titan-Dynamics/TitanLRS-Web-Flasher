@@ -2,7 +2,6 @@
 import {ref, watch, watchEffect, watchPostEffect} from 'vue';
 import {store} from '../js/state';
 import {compareSemanticVersions} from '../js/version';
-import {trackListFailed} from '../js/analytics';
 
 defineProps(['vendorLabel'])
 
@@ -19,9 +18,6 @@ let quickSearchItems = ref([]);
 watchPostEffect(() => {
   fetch(`./assets/${store.firmware}/index.json`).then(r => r.json()).then(r => {
     firmware.value = r
-  }).catch(error => {
-    console.error('[BackpackHardwareSelect] versions:failed', error)
-    trackListFailed('versions', error)
   })
 })
 
@@ -56,7 +52,6 @@ watchPostEffect(() => {
     ]
     const loadTargets = async () => {
       let loaded = false
-      let lastError = null
       for (const url of targetUrls) {
         try {
           const response = await fetch(url)
@@ -72,12 +67,10 @@ watchPostEffect(() => {
           vendors.value.sort((a, b) => a.title.localeCompare(b.title))
           loaded = true
           return
-        } catch (error) {
-          lastError = error
+        } catch (_ignore) {
         }
       }
       if (!loaded) {
-        trackListFailed('targets', lastError, {all_failed: true})
         fetchFailedMessage.value = 'Failed to fetch targets for Backpack hardware.'
         fetchFailed.value = true
       }

@@ -2,7 +2,6 @@
 import {computed, defineAsyncComponent} from 'vue';
 import {resetState, store} from './js/state';
 import {DEVICE_CONFIG_ENABLED} from './js/featureFlags';
-import {trackHardwareSelected} from './js/analytics';
 
 import FirmwareSelect from './pages/FirmwareSelect.vue';
 import MainHardwareSelect from './pages/MainHardwareSelect.vue';
@@ -60,7 +59,6 @@ function stepNext() {
     goHome()
     return
   }
-  if (store.currentStep === 1) trackHardwareSelected()
   store.currentStep++
 }
 

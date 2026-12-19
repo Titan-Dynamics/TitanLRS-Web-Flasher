@@ -22,7 +22,6 @@ import {elrsState} from './utils/state.js'
 import {applyFeatures, FEATURES} from './features.js'
 import {FEATURE_CRSF_PARAMS, FEATURE_HARDWARE_WRITE, FEATURE_OPTIONS_WRITE, FEATURE_RF_DIAG} from '../js/usbconfig.js'
 import {transport} from './utils/transport.js'
-import {trackedTransport} from './trackedTransport.js'
 
 // Panels register themselves as custom elements on import.
 import './pages/info-panel.js'
@@ -44,9 +43,8 @@ export {FEATURES, elrsState}
  * @returns {Promise<{settings, config, options, features}>}
  */
 export async function initDashboard(session) {
-  const tracked = trackedTransport(session)
-  setTransport(tracked)
-  const data = await tracked.getConfig()
+  setTransport(session)
+  const data = await session.getConfig()
   elrsState.settings = data.settings || {}
   elrsState.options = data.options || {}
   elrsState.config = data.config || {}
