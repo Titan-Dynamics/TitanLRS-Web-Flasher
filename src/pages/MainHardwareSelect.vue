@@ -4,6 +4,7 @@ import {store} from '../js/state';
 import {compareSemanticVersions} from '../js/version';
 import {fetchTargets, repoNameFromUrl} from '../js/targets';
 import {fetchFirmwareVersions, masterTitle, MASTER_VERSION} from '../js/firmwareSource';
+import {trackListFailed} from '../js/analytics';
 
 let firmware = ref(null);
 let hardware = ref(null);
@@ -45,6 +46,7 @@ watchPostEffect(() => {
   // Releases and the master build are read from R2 at runtime (see firmwareSource.js).
   fetchFirmwareVersions().then(result => {
     if (result.error) {
+      trackListFailed('versions', result.error)
       fetchFailedMessage.value = result.error
       fetchFailed.value = true
     }
@@ -94,6 +96,9 @@ watchPostEffect(async () => {
     store.folder = `./assets/${store.firmware}`
 
     const result = await fetchTargets()
+    for (const {url, error} of result.errors) {
+      trackListFailed('targets', error, {source: repoNameFromUrl(url), all_failed: !result.targets})
+    }
     if (result.errors.length > 0) {
       const repos = result.errors.map(e => repoNameFromUrl(e.url)).join(', ')
       fetchFailedMessage.value = `Failed to fetch targets from ${repos}`

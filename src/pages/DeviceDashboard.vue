@@ -4,6 +4,7 @@ import HoverCard from '../components/HoverCard.vue'
 import moduleIcon from '../assets/brand/module-icon.png'
 import controllerIcon from '../assets/brand/controller-icon.png'
 import radioIcon from '../assets/brand/radio-icon.png'
+import {trackConfigurator, trackConfiguratorConnected, trackConfiguratorConnectFailed} from '../js/analytics.js'
 
 // The Configurator page. On opening it looks for a TitanLRS device on its USB network interface
 // (netconfig.js) by itself, behind a spinner; if exactly one answers the dashboard takes the
@@ -44,8 +45,22 @@ async function loadDashboardModule() {
   return dashboard.value
 }
 
+/**
+ * Analytics: the user pressed Connect and no device was found, or opening one failed. The page's own
+ * searches finding nothing is not a failure: people come to explore the demo devices.
+ */
+async function reportConnectFailure(trigger, {error = null, isDemo = false} = {}) {
+  let permission = null
+  try {
+    const {localNetworkPermission} = await import('../js/netconfig.js')
+    permission = (await localNetworkPermission())?.state ?? null
+  } catch { /* unknown */ }
+  const reason = error ? 'connect_failed' : permission === 'denied' ? 'permission_denied' : 'no_device_found'
+  trackConfiguratorConnectFailed({trigger, reason, demo: isDemo, permission, error})
+}
+
 /** Take over an already-connected session and build the panels for it. */
-async function adopt(s) {
+async function adopt(s, {reconnect = false} = {}) {
   errorText.value = ''
   phase.value = 'connecting'
   session.value = s
@@ -63,6 +78,7 @@ async function adopt(s) {
 
   const mod = await loadDashboardModule()
   const data = await mod.initDashboard(s)
+  trackConfiguratorConnected({hello: s.hello, doc: data, demo: !!demo.value, reconnect})
   tabs.value = mod.tabsFor(data.config || {})
   rfDiagActive.value = !!data.features?.RF_DIAG_ACTIVE
   // A reconnect (after a reboot) comes back to the tab the user was on, if the device still has it.
@@ -84,17 +100,17 @@ async function newSession() {
 }
 
 /** Open a session to `address` (or the first device found) and build the panels for it. */
-async function connect(address = null) {
+async function connect(address = null, options = {}) {
   const s = await newSession()
   await s.connect(address ? {address} : {})
-  await adopt(s)
+  await adopt(s, options)
 }
 
 /**
  * The connect panel's button: find the devices on USB network links. One answers -> connect to
  * it; a TX and an RX both plugged in -> let the user pick.
  */
-async function connectDevice(address = null) {
+async function connectDevice(address = null, trigger = 'button') {
   if (connectBusy.value) return
   connectError.value = ''
   connectBusy.value = true
@@ -103,6 +119,7 @@ async function connectDevice(address = null) {
       const {discoverDevices, unreachableHelp} = await import('../js/netconfig.js')
       const found = await discoverDevices()
       if (found.length === 0) {
+        if (trigger === 'button') reportConnectFailure(trigger)
         connectError.value = unreachableHelp()
         return
       }
@@ -115,6 +132,7 @@ async function connectDevice(address = null) {
     choices.value = []
     await connect(address)
   } catch (err) {
+    reportConnectFailure(trigger, {error: err, isDemo: !!demo.value})
     resetToIdle()
     connectError.value = (err && err.message) || String(err)
   } finally {
@@ -142,7 +160,7 @@ async function autoConnect() {
     if (permission && permission.state !== 'granted') {
       permission.addEventListener('change', () => {
         if (permission.state === 'granted' && phase.value === 'idle' && !connectBusy.value && !unmounted) {
-          connectDevice()
+          connectDevice(null, 'permission_granted')
         }
       }, {once: true})
     }
@@ -154,6 +172,7 @@ async function autoConnect() {
     try {
       await connect(found[0].address)
     } catch (err) {
+      reportConnectFailure('auto', {error: err})
       resetToIdle()
       connectError.value = (err && err.message) || String(err)
     }
@@ -229,13 +248,14 @@ async function reconnect() {
   let lastErr = null
   while (Date.now() < deadline) {
     try {
-      await connect(retainedAddress.value)
+      await connect(retainedAddress.value, {reconnect: true})
       return
     } catch (err) {
       lastErr = err
       await new Promise((r) => setTimeout(r, 1000))
     }
   }
+  reportConnectFailure('reconnect', {error: lastErr, isDemo: !!demo.value})
   errorText.value = (lastErr && lastErr.message) || 'Device did not come back'
   phase.value = 'lost'
 }
@@ -297,8 +317,17 @@ async function endRfDiag() {
 }
 
 function selectTab(id) {
-  if (activeTab.value !== id) activeTab.value = id
+  if (activeTab.value !== id) {
+    activeTab.value = id
+    trackConfigurator('tab_opened', {tab: id})
+  }
   drawerOpen.value = false
+}
+
+/** Analytics: a live setting was changed on the Parameters tab, on this module or one linked to it. */
+function onParamWritten(e) {
+  const {name, device} = e.detail
+  trackConfigurator('settings_saved', {source: 'parameters', settings: [name], parameter_device: device})
 }
 
 function onRebootAnnounced() {
@@ -326,6 +355,7 @@ let unmounted = false
 onMounted(async () => {
   window.addEventListener('td-device-rebooting', onRebootAnnounced)
   window.addEventListener('td-rfdiag-state', onRfDiagState)
+  window.addEventListener('td-param-written', onParamWritten)
   // ?dashboard&mock=tx|rx: straight into the demo device.
   await autoConnect()
 })
@@ -334,6 +364,7 @@ onBeforeUnmount(() => {
   unmounted = true
   window.removeEventListener('td-device-rebooting', onRebootAnnounced)
   window.removeEventListener('td-rfdiag-state', onRfDiagState)
+  window.removeEventListener('td-param-written', onParamWritten)
   if (session.value) session.value.disconnect().catch(() => {})
 })
 

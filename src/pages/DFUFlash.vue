@@ -6,7 +6,7 @@ import {DeviceError, ERR_BUSY, FEATURE_DFU} from "../js/usbconfig.js";
 import {discoverDevices, HttpConfigSession, unreachableHelp} from "../js/netconfig.js";
 import {DFU_FILTER, findAuthorised, isSupported, requestDevice, waitForDfu} from "../js/dfu/usb.js";
 import {DfuFlasher} from "../js/dfu/flasher.js";
-import {trackFlashed, trackFlashFailed} from "../js/analytics.js";
+import {chooserFailure, trackConnectFailed, trackFlashed, trackFlashFailed} from "../js/analytics.js";
 
 const DFU_FLASH_LOG_PREFIX = '[DFUFlash]'
 
@@ -159,6 +159,7 @@ async function useDfuDevice(device) {
     console.info(`${DFU_FLASH_LOG_PREFIX} connect:ready`, {size, sectors, uniqueId})
   } catch (e) {
     console.error(`${DFU_FLASH_LOG_PREFIX} connect:probe-failed`, e)
+    trackConnectFailed(files, 'bootloader_unreadable', e, previousFirmware ?? {})
     writeln(e.message)
     failed.value = true
   }
@@ -180,12 +181,14 @@ async function rebootIntoDfu({address, hello}) {
     await session.connect({address})
   } catch (e) {
     console.error(`${DFU_FLASH_LOG_PREFIX} connect:config-failed`, e)
+    trackConnectFailed(files, 'device_unreachable', e, previousFirmware)
     session = null
     writeln(`Failed to connect to device: ${e?.message ?? e}`)
     failed.value = true
     return
   }
   if (!session.hasFeature(FEATURE_DFU)) {
+    trackConnectFailed(files, 'dfu_not_supported', null, previousFirmware)
     writeln('This firmware cannot enter DFU from the web flasher. Hold BOOT0 while plugging in the device to manually enter DFU mode, then press Select DFU Device.')
     await closeSession()
     needAuthorise.value = true
@@ -195,7 +198,9 @@ async function rebootIntoDfu({address, hello}) {
     await session.rebootToDfu()
   } catch (e) {
     console.warn(`${DFU_FLASH_LOG_PREFIX} connect:dfu-refused`, e)
-    writeln(e instanceof DeviceError && e.code === ERR_BUSY
+    const armed = e instanceof DeviceError && e.code === ERR_BUSY
+    trackConnectFailed(files, armed ? 'device_armed' : 'dfu_refused', e, previousFirmware)
+    writeln(armed
       ? 'Disarm the model and try again'
       : `The device did not enter DFU: ${e?.message ?? e}`)
     await closeSession()
@@ -219,6 +224,7 @@ async function rebootIntoDfu({address, hello}) {
 async function connect() {
   console.info(`${DFU_FLASH_LOG_PREFIX} connect:start`, {flashMethod: store.options.flashMethod})
   if (!isSupported()) {
+    trackConnectFailed(files, 'webusb_unsupported')
     noWebUsb.value = true
     return
   }
@@ -246,6 +252,7 @@ async function connect() {
 
     // Nothing answered: either the firmware predates USB networking, or the browser / OS is
     // blocking local network access. A board held in BOOT0 can still be picked by hand.
+    trackConnectFailed(files, 'no_device_found')
     step.value++
     unreachableHelp().split('\n').forEach(writeln)
     writeln('Or hold BOOT0 while plugging in the device, then press Select DFU Device.')
@@ -260,8 +267,9 @@ async function authorise() {
   selectingDevice.value = true
   try {
     device = await requestDevice([DFU_FILTER])
-  } catch {
-    console.warn(`${DFU_FLASH_LOG_PREFIX} authorise:no-device-selected`)
+  } catch (error) {
+    console.warn(`${DFU_FLASH_LOG_PREFIX} authorise:no-device-selected`, {error: error?.message ?? error})
+    trackConnectFailed(files, chooserFailure(error), error, previousFirmware ?? {})
     noDevice.value = true
   } finally {
     selectingDevice.value = false

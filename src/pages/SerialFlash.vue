@@ -5,7 +5,7 @@ import {generateFirmware} from "../js/firmware.js";
 import {XmodemFlasher} from "../js/xmodem.js";
 import {ESPFlasher} from "../js/espflasher.js";
 import {MismatchError, WrongMCU} from "../js/error.js";
-import {trackFlashed, trackFlashFailed} from "../js/analytics.js";
+import {chooserFailure, trackConnectFailed, trackFlashed, trackFlashFailed} from "../js/analytics.js";
 
 const SERIAL_FLASH_LOG_PREFIX = '[SerialFlash]'
 
@@ -117,8 +117,9 @@ async function connect() {
       console.warn(`${SERIAL_FLASH_LOG_PREFIX} device:disconnected`)
       await closeDevice()
     }
-  } catch {
-    console.warn(`${SERIAL_FLASH_LOG_PREFIX} connect:no-device-selected`)
+  } catch (error) {
+    console.warn(`${SERIAL_FLASH_LOG_PREFIX} connect:no-device-selected`, {error: error?.message ?? error})
+    trackConnectFailed(files, navigator.serial ? chooserFailure(error) : 'webserial_unsupported', error)
     await closeDevice()
     noDevice.value = true
   } finally {
