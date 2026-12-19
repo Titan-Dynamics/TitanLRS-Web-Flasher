@@ -1,15 +1,6 @@
 import {store} from './state.js'
 import {versionInfo} from './firmwareSource.js'
 
-/*
- * Two custom events, each there to answer a question on a PostHog dashboard:
- *
- *  - firmware_installed: what hardware runs TitanLRS, and which version (TD Devices, Non-TD Hardware)
- *  - configurator_opened: whether the configurator is used, and on what (Configurator)
- *
- * Add to them only for something a dashboard will show.
- */
-
 // PostHog project API key (phc_...). A public, write-only key: safe to ship in the site bundle.
 const POSTHOG_KEY = 'phc_rMvDwzQBor78tQsiGdeBGfQ3zqKK72Jec9DpBUkALU2R'
 // PostHog Cloud region of the project: US 'https://us.i.posthog.com', EU 'https://eu.i.posthog.com'.
@@ -19,8 +10,7 @@ const POSTHOG_HOST = 'https://us.i.posthog.com'
 let posthogReady = null
 
 /**
- * Start PostHog (pageviews and the events below). posthog-js is loaded on demand (its own chunk,
- * ~130 kB gzipped), so it never delays the app starting.
+ * Start PostHog
  */
 export function initAnalytics() {
     posthogReady = import('posthog-js').then(({default: posthog}) => {
@@ -48,10 +38,7 @@ function track(event, properties) {
 }
 
 /**
- * What is about to be installed. Call it when the install starts and hand the result to
- * trackInstalled() once it has worked: the user can leave the page, which clears the store, while a
- * flash is still running.
- * @param deviceId the unit's factory unique ID, where known (USB DFU)
+ * What is about to be installed
  */
 export function describeInstall(deviceId = null) {
     const {vendor, config} = store.target
@@ -73,7 +60,7 @@ export function trackInstalled(install) {
     track('firmware_installed', install)
 }
 
-// Never sent: the binding phrase, the UID derived from it, and WiFi credentials.
+// Never send the binding phrase or WiFi credentials
 const SECRET_KEY = /^uid$|phrase|ssid|password/i
 
 /** Deep copy of a device document without its secrets. */
@@ -86,10 +73,7 @@ function withoutSecrets(value) {
 }
 
 /**
- * The configurator opened a device.
- * @param hello the device's /hello
- * @param doc its config document: {settings, options, config}
- * @param demo it is the simulated demo device
+ * The configurator opened a device
  */
 export function trackConfiguratorOpened({hello, doc, demo}) {
     const {settings, options, config} = doc
