@@ -379,6 +379,20 @@ const HARDWARE_SCHEMA = [
                 desc: 'Comma-separated list of values that set the higher frequency power output of a dual band Tx/Rx'
             },
             {
+                id: 'power_dac',
+                label: 'Supply DAC pin',
+                type: 'uint',
+                icon: 'output',
+                desc: 'DAC output that sets the PA supply voltage (RF_VDD) for each power level. On the STM32H743 only PA4 or PA5'
+            },
+            {
+                id: 'power_dac_values',
+                label: 'Supply Voltage(s)',
+                type: 'array',
+                size: 40,
+                desc: 'Comma-separated list of PA supply voltages (RF_VDD) in mV, one per power level from Min Power'
+            },
+            {
                 id: 'power_lna_gain',
                 label: 'PA LNA Gain',
                 type: 'uint',
@@ -1028,7 +1042,7 @@ export const STM32_HARDWARE_KEYS = [
     'radio_nss_2', 'radio_rst_2', 'radio_dio1_2', 'radio_busy_2', 'radio_dcdc',
     'radio_rfsw_ctrl', 'radio_tcxo', 'radio_tcxo_delay',
     'power_min', 'power_high', 'power_max', 'power_max_dual', 'power_default', 'power_control',
-    'power_values', 'power_values2', 'power_values_dual',
+    'power_values', 'power_values2', 'power_values_dual', 'power_dac', 'power_dac_values',
     'led', 'led_red', 'led_red_invert', 'led_blue', 'led_blue_invert',
     'button', 'button_active_high', 'button2', 'button2_active_high',
     'config_flash_cs', 'config_flash_sck', 'config_flash_miso', 'config_flash_mosi',
