@@ -324,6 +324,19 @@ const HARDWARE_SCHEMA = [
                 desc: "Absolute maximum selectable power output (only available if 'higher power' option is enabled)"
             },
             {
+                feature: 'HAS_LR1121',
+                id: 'power_max_dual',
+                label: 'Max Power (2.4GHz)',
+                type: 'select',
+                options: [
+                    {value: '', label: 'No separate limit'},
+                    {value: 0, label: '10mW'}, {value: 1, label: '25mW'}, {value: 2, label: '50mW'},
+                    {value: 3, label: '100mW'}, {value: 4, label: '250mW'}, {value: 5, label: '500mW'},
+                    {value: 6, label: '1000mW'}, {value: 7, label: '2000mW'}
+                ],
+                desc: 'Highest selectable power on the 2.4GHz band of a dual band Tx/Rx; Max Power then applies to sub-GHz only. With no separate limit, Max Power applies to both bands'
+            },
+            {
                 id: 'power_default',
                 label: 'Default Power',
                 type: 'select',
@@ -1014,7 +1027,7 @@ export const STM32_HARDWARE_KEYS = [
     'radio_nss', 'radio_sck', 'radio_miso', 'radio_mosi', 'radio_rst', 'radio_dio1', 'radio_busy',
     'radio_nss_2', 'radio_rst_2', 'radio_dio1_2', 'radio_busy_2', 'radio_dcdc',
     'radio_rfsw_ctrl', 'radio_tcxo', 'radio_tcxo_delay',
-    'power_min', 'power_high', 'power_max', 'power_default', 'power_control',
+    'power_min', 'power_high', 'power_max', 'power_max_dual', 'power_default', 'power_control',
     'power_values', 'power_values2', 'power_values_dual',
     'led', 'led_red', 'led_red_invert', 'led_blue', 'led_blue_invert',
     'button', 'button_active_high', 'button2', 'button2_active_high',
